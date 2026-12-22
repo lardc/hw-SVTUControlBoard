@@ -20,7 +20,8 @@
 #define ACT_STOP_TEST					101	// Остановка процесса измерения
 //
 #define ACT_START_SELF_TEST				105	// Запуск самотестирования
-#define	ACT_START_DIAGNOSTIC			106 // Запуск диагностики (только для плат версии 2.0)
+#define	ACT_START_DIAGNOSTIC			106	// Запуск диагностики (только для плат версии 2.0)
+#define ACT_START_PMXU_DIAG 			107	// Самодиагностика силовых контакторов PMXU
 //
 #define ACT_SAVE_TO_ROM					200	// Сохранение пользовательских данных во FLASH процессора
 #define ACT_RESTORE_FROM_ROM			201	// Восстановление данных из FLASH
@@ -124,6 +125,12 @@
 #define REG_EXT_DIAG_U_REF				91	// Значение напряжения с которым идет сравнение в процессе диагностики (в В)
 #define REG_EXT_DIAG_I_REF				92	// Значение силы тока с которым идет сравнение в процессе диагностики (в мА)
 //
+#define REG_PMXU_DIAG_ENABLE 			93	// Включение диагностики контактов PMXU
+#define REG_PMXU_DIAG_UT_MIN			94	// Минимальное Ut. Ниже него при успешном токе выставляется PROBLEM
+#define REG_PMXU_DIAG_R_REF_L 			95	// Верхняя граница R пары L, Ом. Выше неё пара не годна
+#define REG_PMXU_DIAG_R_REF_C			96	// Верхняя граница R пары C, Ом. Выше неё пара не годна
+#define REG_PMXU_DIAG_R_REF_H			97	// Верхняя граница R пары H, Ом. Выше неё пара не годна
+//
 #define REG_PCB_VERSION					120	// 0 - версия платы 1.0
 											// 1 - версия  2.0
 #define REG_PCB_TIRIS_IGBT				121	// 0 - версия платы с тиристором
@@ -165,6 +172,11 @@
 #define REG_DBG_GATE_STATE				214
 #define REG_DBG_GATE_COUNTER			215
 //
+#define REG_PMXU_DIAG_R_L				216	// Измеренное сопротивление пары L PMXU в диагностике, Ом
+#define REG_PMXU_DIAG_R_C				217	// Измеренное сопротивление пары C PMXU в диагностике, Ом
+#define REG_PMXU_DIAG_R_H				218	// Измеренное сопротивление пары H PMXU в диагностике, Ом
+#define REG_PMXU_DIAG_PAIR				219	// 0: проход завершён или пары не начинались; 1: L; 2: C; 3: H
+
 #define REG_FWINFO_SLAVE_NID			256	// Device CAN slave node ID
 #define REG_FWINFO_MASTER_NID			257	// Device CAN master node ID (if presented)
 // 258 - 259
@@ -233,6 +245,10 @@
 #define DF_SELFTEST_GATE				7	// Ошибка формирования управления в режиме самотестирования
 #define DF_SVTU_WAIT_TIMEOUT			8	// Ошибка превышения времени установления флага готовности данных DMA
 #define DF_PROBLEM_BATTERY_LCSU			9	// Ошибка с батареей в LCSU
+#define DF_MXU_INTERFACE				10	// MXU не ответил
+#define DF_MXU_FAULT					11	// MXU находится в Fault
+#define DF_PMXU_DIAG					12	// PMXU не ответил, не завершил коммутацию или находится в Fault
+#define DF_PMXU_DIAG_IT					13	// Измеренный ток отличается от 1000 А больше чем на 10 %
 
 // Warning
 #define WARNING_NONE					0	// Предупреждений нет
@@ -253,6 +269,10 @@
 #define PROBLEM_TRAPEZE_INDEX_LCSU		12	// На LCSU нет наличия индекса завершения полки трапеции
 #define PROBLEM_SIN_CALC_FAIL_LCSU		13	// На LCSU выставился PROBLEM_SIN_CALC_FAIL
 #define PROBLEM_LCSU_UNKNOWN_PROBLEM	14	// На LCSU новая\неизвестная ошибка
+#define PROBLEM_PMXU_DIAG_POT_OPEN		15	// Обрыв потенциальной цепи: ток сформирован, Ut ниже REG_PMXU_DIAG_UT_MIN
+#define PROBLEM_PMXU_DIAG_CONTACTOR		16	// Датчики положения силовых контакторов PMXU не совпали с командой
+#define PROBLEM_MXU_NOT_READY			17	// MXU ответил, но не готов выполнить коммутацию
+#define PROBLEM_PMXU_DIAG_R_HIGH		18	// Переходное сопротивление пары выше заданной верхней границы
 
 // User Errors
 #define ERR_NONE						0
