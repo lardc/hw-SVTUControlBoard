@@ -9,10 +9,6 @@
 #include "BCCIMHighLevel.h"
 #include "xCCICommon.h"
 
-// Variables
-//
-static bool MXU_LastNotReady = false;
-
 // Functions
 //
 static bool MXU_Emulated()
@@ -21,30 +17,26 @@ static bool MXU_Emulated()
 }
 //--------------------------------------
 
-bool MXU_LastCallNotReady()
-{
-	return MXU_LastNotReady;
-}
-//--------------------------------------
-
-bool MXU_Call(Int16U Command)
+MXUCallStatus MXU_Call(Int16U Command)
 {
 	BHLError Error;
 
-	MXU_LastNotReady = false;
-
 	if(MXU_Emulated())
-		return true;
+		return MXU_CALL_OK;
 
 	if(BHL_Call(MXU_NID, Command))
-		return true;
+		return MXU_CALL_OK;
 
 	Error = BHL_GetError();
-	if(Error.ErrorCode == ERR_USER &&
-			(Error.Details == ERR_DEVICE_NOT_READY || Error.Details == ERR_OPERATION_BLOCKED))
-		MXU_LastNotReady = true;
+	if(Error.ErrorCode == ERR_USER)
+	{
+		if(Error.Details == ERR_DEVICE_NOT_READY)
+			return MXU_CALL_NOT_READY;
+		if(Error.Details == ERR_OPERATION_BLOCKED)
+			return MXU_CALL_FAULT;
+	}
 
-	return false;
+	return MXU_CALL_INTERFACE;
 }
 //--------------------------------------
 
@@ -53,7 +45,14 @@ bool MXU_ReadRegister(Int16U Address, Int16U *Data)
 	if(MXU_Emulated())
 	{
 		if(Data)
-			*Data = 0;
+		{
+			if(Address == REG_MXU_DEV_STATE)
+				*Data = MXU_DS_ENABLED;
+			else if(Address == REG_MXU_OP_RESULT)
+				*Data = OPRESULT_OK;
+			else
+				*Data = 0;
+		}
 		return true;
 	}
 
@@ -61,41 +60,10 @@ bool MXU_ReadRegister(Int16U Address, Int16U *Data)
 }
 //--------------------------------------
 
-bool MXU_IsReady()
-{
-	Int16U State = 0;
-
-	if(MXU_Emulated())
-		return true;
-
-	if(!MXU_ReadRegister(REG_MXU_DEV_STATE, &State))
-		return false;
-
-	return (State == MXU_DS_ENABLED || State == MXU_DS_SAFETY_ACTIVE);
-}
-//--------------------------------------
-
-bool MXU_InFault()
-{
-	Int16U State = 0;
-
-	if(MXU_Emulated())
-		return false;
-
-	if(!MXU_ReadRegister(REG_MXU_DEV_STATE, &State))
-		return false;
-
-	return (State == MXU_DS_FAULT);
-}
-//--------------------------------------
-
 MXUCommStatus MXU_CheckCommutation()
 {
 	Int16U State = 0;
 	Int16U OpResult = 0;
-
-	if(MXU_Emulated())
-		return MXU_COMM_OK;
 
 	if(!MXU_ReadRegister(REG_MXU_DEV_STATE, &State))
 		return MXU_COMM_INTERFACE;

@@ -130,7 +130,6 @@ void CONTROL_ResetData()
 	DataTable[REG_BHL_EXT_DATA] = 0;
 
 	Diagnostic = false;
-	SELFTEST_Reset();
 	DEVPROFILE_ResetScopes(0);
 	DEVPROFILE_ResetEPReadState();
 }
@@ -292,7 +291,6 @@ void CONTROL_Idle()
 
 void CONTROL_SwitchToFault(Int16U Reason)
 {
-	SELFTEST_Abort();
 	CONTROL_ResetToDefaults();
 
 	if(Reason == DF_INTERFACE || Reason == DF_MXU_INTERFACE)
@@ -734,7 +732,6 @@ bool CONTROL_IsSafetyEvent()
 
 void CONTROL_FinishedWithProblem(Int16U Problem)
 {
-	SELFTEST_Abort();
 	DataTable[REG_OP_RESULT] = OPRESULT_FAIL;
 	DataTable[REG_PROBLEM] = Problem;
 	SelfTest = Diagnostic = false;

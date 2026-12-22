@@ -75,21 +75,18 @@ static bool SyncTimeoutReached = false;
 
 // Forward functions
 //
+static void SELFTEST_Reset();
+static void SELFTEST_Abort();
 static void SELFTEST_FailProblem(Int16U Problem);
 static void SELFTEST_FailFault(Int16U Fault);
+static void SELFTEST_HandleMXUCall(MXUCallStatus Status);
 static void SELFTEST_HandleMXUCommStatus(MXUCommStatus Status, bool AfterPairCommand);
 static void SELFTEST_HandleLCSUWait(Int64U WaitTimeout);
 static bool SELFTEST_CheckPulseResults();
 
 // Functions
 //
-bool SELFTEST_IsActive()
-{
-	return PMXUDiagActive;
-}
-//--------------------------------------
-
-void SELFTEST_Reset()
+static void SELFTEST_Reset()
 {
 	PMXUDiagActive = false;
 	PMXUDiagProcessState = PDS_None;
@@ -100,7 +97,7 @@ void SELFTEST_Reset()
 }
 //--------------------------------------
 
-void SELFTEST_Abort()
+static void SELFTEST_Abort()
 {
 	if(!PMXUDiagActive)
 		return;
@@ -146,41 +143,51 @@ void SELFTEST_Start()
 void SELFTEST_Process()
 {
 	MXUCommStatus CommStatus;
+	MXUCallStatus CallStatus;
+	Int16U MXUState = 0;
 
-	if(!PMXUDiagActive || CONTROL_State != DS_InProcess || SUB_State != SS_PMXU_DIAG)
+	if(!PMXUDiagActive)
 		return;
+
+	if(CONTROL_State != DS_InProcess || SUB_State != SS_PMXU_DIAG)
+	{
+		SELFTEST_Abort();
+		return;
+	}
 
 	switch(PMXUDiagProcessState)
 	{
 		case PDS_WaitReady:
 			if(!(LOGIC_AreLCSUInStateX(LCSU_Ready) || DataTable[REG_EMULATION]))
 				SELFTEST_HandleLCSUWait(Timeout);
-			else if(MXU_IsReady())
-				PMXUDiagProcessState = PDS_CommPair;
-			else
+			else if(CONTROL_TimeCounter >= CANRequestPause)
 			{
-				Int16U MXUState = 0;
+				CANRequestPause = CONTROL_TimeCounter + MXU_CAN_REQUEST_DELAY;
+
 				if(!MXU_ReadRegister(REG_MXU_DEV_STATE, &MXUState))
 					SELFTEST_FailFault(DF_MXU_INTERFACE);
+				else if(MXUState == MXU_DS_ENABLED || MXUState == MXU_DS_SAFETY_ACTIVE)
+					PMXUDiagProcessState = PDS_CommPair;
 				else if(MXUState == MXU_DS_FAULT)
 					SELFTEST_HandleMXUCommStatus(MXU_COMM_FAULT, false);
 				else if(CONTROL_TimeCounter > Timeout)
 					SELFTEST_FailProblem(PROBLEM_MXU_NOT_READY);
 			}
+			else if(CONTROL_TimeCounter > Timeout)
+				SELFTEST_FailProblem(PROBLEM_MXU_NOT_READY);
 			break;
 
 		case PDS_CommPair:
 			DataTable[REG_PMXU_DIAG_PAIR] = PMXU_DiagPairs[PairIndex].PairNumber;
-			if(MXU_Call(PMXU_DiagPairs[PairIndex].Command))
+			CallStatus = MXU_Call(PMXU_DiagPairs[PairIndex].Command);
+			if(CallStatus == MXU_CALL_OK)
 			{
 				Timeout = CONTROL_TimeCounter + MXU_COMM_TIMEOUT;
 				CANRequestPause = 0;
 				PMXUDiagProcessState = PDS_WaitComm;
 			}
-			else if(MXU_LastCallNotReady())
-				SELFTEST_FailProblem(PROBLEM_MXU_NOT_READY);
 			else
-				SELFTEST_FailFault(DF_MXU_INTERFACE);
+				SELFTEST_HandleMXUCall(CallStatus);
 			break;
 
 		case PDS_WaitComm:
@@ -219,7 +226,11 @@ void SELFTEST_Process()
 						else
 							SELFTEST_Abort();
 					}
+					else
+						SELFTEST_Abort();
 				}
+				else
+					SELFTEST_Abort();
 			}
 			else
 				SELFTEST_FailFault(DF_LCSU_CURRENT_CONFIG);
@@ -296,16 +307,15 @@ void SELFTEST_Process()
 			break;
 
 		case PDS_ResetComm:
-			if(MXU_Call(ACT_MXU_COMM_NONE))
+			CallStatus = MXU_Call(ACT_MXU_COMM_NONE);
+			if(CallStatus == MXU_CALL_OK)
 			{
 				Timeout = CONTROL_TimeCounter + MXU_COMM_TIMEOUT;
 				CANRequestPause = 0;
 				PMXUDiagProcessState = PDS_WaitReset;
 			}
-			else if(MXU_LastCallNotReady())
-				SELFTEST_FailProblem(PROBLEM_MXU_NOT_READY);
 			else
-				SELFTEST_FailFault(DF_MXU_INTERFACE);
+				SELFTEST_HandleMXUCall(CallStatus);
 			break;
 
 		case PDS_WaitReset:
@@ -321,6 +331,7 @@ void SELFTEST_Process()
 						{
 							PairIndex++;
 							Timeout = CONTROL_TimeCounter + DataTable[REG_LCSU_LONG_TIMEOUT];
+							CANRequestPause = 0;
 							PMXUDiagProcessState = PDS_WaitNextReady;
 						}
 						else
@@ -363,6 +374,17 @@ static void SELFTEST_FailFault(Int16U Fault)
 {
 	SELFTEST_Abort();
 	CONTROL_SwitchToFault(Fault);
+}
+//--------------------------------------
+
+static void SELFTEST_HandleMXUCall(MXUCallStatus Status)
+{
+	if(Status == MXU_CALL_NOT_READY)
+		SELFTEST_FailProblem(PROBLEM_MXU_NOT_READY);
+	else if(Status == MXU_CALL_FAULT)
+		SELFTEST_FailFault(DF_MXU_FAULT);
+	else
+		SELFTEST_FailFault(DF_MXU_INTERFACE);
 }
 //--------------------------------------
 
@@ -441,9 +463,6 @@ static bool SELFTEST_CheckPulseResults()
 		SELFTEST_FailProblem(PROBLEM_PMXU_DIAG_POT_OPEN);
 		return false;
 	}
-
-	if(ItResult == 0)
-		return true;
 
 	R = (UtResult / 1000.0f) / ItResult;
 	DataTable[PMXU_DiagPairs[PairIndex].ResultReg] = R;

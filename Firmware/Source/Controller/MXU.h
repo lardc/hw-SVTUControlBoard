@@ -33,6 +33,15 @@
 // Problem MXU
 #define MXU_PROBLEM_PMXU_NOT_READY			2
 
+// Результат вызова команды MXU
+typedef enum __MXUCallStatus
+{
+	MXU_CALL_OK = 0,
+	MXU_CALL_NOT_READY,
+	MXU_CALL_FAULT,
+	MXU_CALL_INTERFACE
+} MXUCallStatus;
+
 // Результат опроса коммутации
 typedef enum __MXUCommStatus
 {
@@ -45,11 +54,8 @@ typedef enum __MXUCommStatus
 
 // Functions
 //
-bool MXU_Call(Int16U Command);
+MXUCallStatus MXU_Call(Int16U Command);
 bool MXU_ReadRegister(Int16U Address, Int16U *Data);
-bool MXU_IsReady();
-bool MXU_InFault();
-bool MXU_LastCallNotReady();
 MXUCommStatus MXU_CheckCommutation();
 
 #endif // __MXU_H
