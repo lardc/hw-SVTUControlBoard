@@ -103,6 +103,7 @@ static void SELFTEST_Abort()
 		return;
 
 	DataTable[REG_PULSE_DURATION] = SavedPulseDuration;
+	DataTable[REG_PMXU_DIAG_PAIR] = 0;
 	CONTROL_ResetHardware();
 	MXU_Call(ACT_MXU_COMM_NONE);
 	SELFTEST_Reset();
