@@ -96,11 +96,11 @@ const TableItemConstraint Constraint[DATA_TABLE_WP_START] = {
 		{DIAG_I_THRESHOLD_MIN, DIAG_I_THRESHOLD_MAX, DIAG_I_THRESHOLD_DEF},		// 90
 		{EXT_DIAG_U_REF_MIN, EXT_DIAG_U_REF_MAX, EXT_DIAG_U_REF_DEF},			// 91
 		{EXT_DIAG_I_REF_MIN, EXT_DIAG_I_REF_MAX, EXT_DIAG_I_REF_DEF},			// 92
-		{0, 0, 0},																// 93
-		{0, 0, 0},																// 94
-		{0, 0, 0},																// 95
-		{0, 0, 0},																// 96
-		{0, 0, 0},																// 97
+		{NO, YES, NO},															// 93
+		{0, INT16U_MAX, 0},														// 94
+		{0, INT16U_MAX, 0},														// 95
+		{0, INT16U_MAX, 0},														// 96
+		{0, INT16U_MAX, 0},														// 97
 		{0, 0, 0},																// 98
 		{0, 0, 0},																// 99
 		{0, 0, 0},																// 100

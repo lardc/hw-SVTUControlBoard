@@ -43,12 +43,14 @@ typedef enum __SubState
 	SS_PostPulseProcess = 11,
 	SS_PostPulseSaveResults = 12,
 
-	SS_PowerOff = 13
+	SS_PowerOff = 13,
+	SS_PMXU_DIAG = 14
 } SubState;
 
 // Variables
 extern DeviceState CONTROL_State;
 extern volatile Int64U CONTROL_TimeCounter;
+extern volatile Int64U CONTROL_Timeout;
 extern volatile Int16U CONTROL_ExtInfoCounter;
 extern volatile bool CONTROL_SyncTimeoutEvent;
 extern volatile bool CONTROL_OscTurnOnEvent;
@@ -64,5 +66,9 @@ void CONTROL_SafetyProcess();
 void CONTROL_HandleExternalLamp(bool IsImpulse);
 void CONTROL_InitJSONPointers();
 void CONTROL_InitStoragePointers();
+void CONTROL_SetDeviceState(DeviceState NewState, SubState NewSubState);
+void CONTROL_ResetHardware();
+void CONTROL_SaveDataToEndpoint();
+void CONTROL_StartSyncTimers(float SyncTimeMs, float OscSyncTimeMs);
 
 #endif // __CONTROLLER_H

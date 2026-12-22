@@ -19,6 +19,7 @@
 #include "SaveToFlash.h"
 #include "Delay.h"
 #include "SysConfig.h"
+#include "SelfTest.h"
 
 // Types
 //
@@ -59,7 +60,7 @@ bool CONTROL_IsSafetyEvent();
 void CONTROL_InitStoragePointers();
 void CONTROL_InitJSONPointers();
 static Int32U CONTROL_ConvertMsToUs(float TimeMs);
-static void CONTROL_StartSyncTimers(float SyncTimeMs, float OscSyncTimeMs);
+void CONTROL_StartSyncTimers(float SyncTimeMs, float OscSyncTimeMs);
 
 // Functions
 //
@@ -207,6 +208,24 @@ static Boolean CONTROL_DispatchAction(Int16U ActionID, pInt16U pUserError)
 					CONTROL_FinishedWithProblem(PROBLEM_FORCED_STOP);
 			}
 			break;
+
+		case ACT_START_PMXU_DIAG:
+			{
+				if(CONTROL_State == DS_Ready)
+				{
+					CONTROL_ResetData();
+					if(CONTROL_IsSafetyEvent())
+						CONTROL_FinishedWithProblem(PROBLEM_SAFETY);
+					else
+					{
+						CONTROL_SetDeviceState(DS_InProcess, SS_PMXU_DIAG);
+						SELFTEST_Start();
+					}
+				}
+				else
+					*pUserError = ERR_DEVICE_NOT_READY;
+			}
+			break;
 			
 		case ACT_START_SELF_TEST:
 			{
@@ -260,6 +279,7 @@ void CONTROL_Idle()
 	// Обработка логики мастер-команд
 	CONTROL_HandlePowerOn();
 	CONTROL_HandlePulse();
+	SELFTEST_Process();
 	CONTROL_HandlePowerOff();
 	
 	// Обработка сигнала безопасности
@@ -273,7 +293,7 @@ void CONTROL_SwitchToFault(Int16U Reason)
 {
 	CONTROL_ResetToDefaults();
 
-	if(Reason == DF_INTERFACE)
+	if(Reason == DF_INTERFACE || Reason == DF_MXU_INTERFACE)
 	{
 		BHLError Error = BHL_GetError();
 		DataTable[REG_BHL_ERROR_CODE] = Error.ErrorCode;
@@ -617,7 +637,7 @@ static Int32U CONTROL_ConvertMsToUs(float TimeMs)
 }
 //------------------------------------------
 
-static void CONTROL_StartSyncTimers(float SyncTimeMs, float OscSyncTimeMs)
+void CONTROL_StartSyncTimers(float SyncTimeMs, float OscSyncTimeMs)
 {
 	CONTROL_SyncTimeoutEvent = false;
 	CONTROL_OscTurnOnEvent = false;
